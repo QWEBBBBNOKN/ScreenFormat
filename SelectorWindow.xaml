@@ -1,0 +1,263 @@
+<Window x:Class="ScreenFormat.SelectorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ScreenFormat selector"
+        Width="1" Height="1"
+        WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True"
+        Background="Black" Cursor="Cross"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        MouseLeftButtonDown="OnDown" MouseMove="OnMove" MouseLeftButtonUp="OnUp"
+        MouseRightButtonDown="OnCancel" KeyDown="OnKeyDown">
+
+    <Window.Resources>
+        <LinearGradientBrush x:Key="AccentBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#8EC5FF" Offset="0"/>
+            <GradientStop Color="#B9A6FF" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- переключатель инструмента (стрелка, рамка, текст, размытие) -->
+        <Style x:Key="ToolToggle" TargetType="ToggleButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" CornerRadius="9" BorderThickness="1"
+                                Background="Transparent" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1EFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#388EC5FF"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#808EC5FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- обычная кнопка-иконка (отмена, закрыть, цвета) -->
+        <Style x:Key="IconBtn" TargetType="Button">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="9" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1EFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- плитка формата с размером файла -->
+        <Style x:Key="Chip" TargetType="Button">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="54"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="#12FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="12"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3A8EC5FF"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#908EC5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#598EC5FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- последний выбранный формат: подсвечен -->
+        <Style x:Key="ChipPrimary" TargetType="Button" BasedOn="{StaticResource Chip}">
+            <Setter Property="Background" Value="#2B8EC5FF"/>
+            <Setter Property="BorderBrush" Value="#708EC5FF"/>
+        </Style>
+
+        <!-- текстовая кнопка действия -->
+        <Style x:Key="Ghost" TargetType="Button">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#EEF1F6"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="9" Padding="12,6" BorderThickness="1"
+                                Background="#12FFFFFF" BorderBrush="#18FFFFFF">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#338EC5FF"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#808EC5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#558EC5FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root" ClipToBounds="True">
+        <!-- замороженный снимок экрана, неотличимый от настоящего -->
+        <Image x:Name="Shot" Stretch="Fill"/>
+
+        <!-- декор выделения: затемнение, рамка, уголки, лупа -->
+        <Canvas x:Name="Layer" IsHitTestVisible="False">
+
+            <!-- затемнение со «вырезом» под выделение -->
+            <Path x:Name="Dim" Fill="#A0080A0E" Opacity="0">
+                <Path.Data>
+                    <GeometryGroup FillRule="EvenOdd">
+                        <RectangleGeometry x:Name="FullRect"/>
+                        <RectangleGeometry x:Name="SelRect"/>
+                    </GeometryGroup>
+                </Path.Data>
+            </Path>
+
+            <!-- тонкие направляющие-перекрестие до начала выделения -->
+            <Line x:Name="HLine" Stroke="#59B7D4FF" StrokeThickness="1" StrokeDashArray="2 4" Visibility="Collapsed"/>
+            <Line x:Name="VLine" Stroke="#59B7D4FF" StrokeThickness="1" StrokeDashArray="2 4" Visibility="Collapsed"/>
+
+            <!-- «бегущие муравьи» по границе -->
+            <Rectangle x:Name="Frame" Stroke="#D9FFFFFF" StrokeThickness="1" StrokeDashArray="3 3" Visibility="Collapsed"/>
+
+            <!-- светящиеся уголки -->
+            <Path x:Name="Corners" Stroke="{StaticResource AccentBrush}" StrokeThickness="3"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                  Visibility="Collapsed">
+                <Path.Effect>
+                    <DropShadowEffect Color="#8EC5FF" BlurRadius="12" ShadowDepth="0" Opacity="0.75"/>
+                </Path.Effect>
+            </Path>
+
+            <!-- размер выделения в пикселях -->
+            <Border x:Name="SizePill" CornerRadius="9" Padding="10,5" Visibility="Collapsed"
+                    Background="#E0121419" BorderBrush="#2EFFFFFF" BorderThickness="1">
+                <TextBlock x:Name="SizeText" FontSize="12" FontWeight="SemiBold" Foreground="#EEF1F6"/>
+            </Border>
+
+            <!-- лупа у курсора: пиксели крупно + цвет под курсором -->
+            <Grid x:Name="Loupe" Width="134" Height="184" Visibility="Collapsed">
+                <Ellipse Width="134" Height="134" VerticalAlignment="Top" Fill="#E8121419"/>
+                <Ellipse x:Name="LoupeView" Width="126" Height="126" Margin="0,4,0,0" VerticalAlignment="Top"
+                         RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                <!-- квадрат ровно в один пиксель по центру -->
+                <Rectangle Width="6" Height="6" Margin="0,64,0,0" VerticalAlignment="Top"
+                           Stroke="#F2FFFFFF" StrokeThickness="1.2"/>
+                <Ellipse Width="134" Height="134" VerticalAlignment="Top"
+                         Stroke="{StaticResource AccentBrush}" StrokeThickness="2"/>
+                <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,144,0,0"
+                        CornerRadius="9" Padding="9,5" Background="#E0121419"
+                        BorderBrush="#2EFFFFFF" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="Swatch" Width="12" Height="12" Margin="0,0,7,0"
+                                 Stroke="#40FFFFFF" StrokeThickness="1"/>
+                        <TextBlock x:Name="LoupeText" FontSize="11.5" FontWeight="SemiBold" Foreground="#EEF1F6"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Canvas>
+
+        <!-- пометки пользователя: стрелки, рамки, текст, размытие. Рисуются кодом -->
+        <Canvas x:Name="AnnotLayer"/>
+
+        <!-- короткая белая вспышка на выделенном участке в момент выбора -->
+        <Canvas x:Name="FlashLayer" IsHitTestVisible="False">
+            <Border x:Name="Flash" Background="White" Opacity="0"/>
+        </Canvas>
+
+        <!-- панель у рамки: инструменты, форматы с размерами, действия -->
+        <Canvas x:Name="UiLayer">
+            <Border x:Name="EditPanel" Width="432" Visibility="Collapsed" Opacity="0"
+                    CornerRadius="16" Padding="10" Cursor="Arrow"
+                    Background="#EE121419" BorderBrush="#33FFFFFF" BorderThickness="1"
+                    MouseLeftButtonDown="OnPanelMouse" MouseRightButtonDown="OnPanelMouse">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="PanelShift" Y="10"/>
+                </Border.RenderTransform>
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="26" ShadowDepth="4" Opacity="0.55" Color="Black"/>
+                </Border.Effect>
+
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource IconBtn}"
+                                ToolTip="Закрыть (Esc)"/>
+                        <StackPanel x:Name="ToolsRow" Orientation="Horizontal" DockPanel.Dock="Left"
+                                    VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.25*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="VideoButton" Style="{StaticResource Ghost}" Content="● Записать видео"
+                                Foreground="#FFFF929B" ToolTip="Записать область без пометок (V)"/>
+                        <CheckBox x:Name="SystemCheck" Grid.Column="1" Content="Звук ПК" Foreground="#EEF1F6"
+                                  VerticalAlignment="Center" HorizontalAlignment="Center" Focusable="False"/>
+                        <CheckBox x:Name="MicCheck" Grid.Column="2" Content="Микрофон" Foreground="#EEF1F6"
+                                  VerticalAlignment="Center" HorizontalAlignment="Center" Focusable="False"/>
+                    </Grid>
+
+                    <UniformGrid x:Name="FormatsRow" Columns="4" Margin="-3,10,-3,0"/>
+
+                    <DockPanel Margin="0,10,0,0" LastChildFill="True">
+                        <StackPanel x:Name="ActionsRow" Orientation="Horizontal" DockPanel.Dock="Left"/>
+                        <TextBlock x:Name="StatusText" FontSize="12" Foreground="#96EEF1F6"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Canvas>
+
+        <!-- подсказка сверху по центру -->
+        <Border x:Name="HintPill" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,30,0,0"
+                CornerRadius="14" Padding="16,8" Opacity="0" IsHitTestVisible="False"
+                Background="#E0121419" BorderBrush="#2EFFFFFF" BorderThickness="1">
+            <TextBlock FontSize="13" Foreground="#EEF1F6" Text="Выдели область скриншота. Esc или правая кнопка отменяют"/>
+        </Border>
+    </Grid>
+</Window>
