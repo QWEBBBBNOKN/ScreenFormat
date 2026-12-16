@@ -184,14 +184,24 @@ internal sealed partial class TrayController : IDisposable
         var enabled = new Forms.ToolStripMenuItem("Окно формата для картинок из буфера") { CheckOnClick = true, Checked = true };
         enabled.CheckedChanged += (_, _) => _enabled = enabled.Checked;
 
-        var autostart = new Forms.ToolStripMenuItem("Запускать вместе с Windows") { CheckOnClick = true, Checked = Autostart.IsEnabled() };
-        autostart.CheckedChanged += (_, _) => Autostart.Set(autostart.Checked);
+        var autostart = new Forms.ToolStripMenuItem("Запускать вместе с Windows");
+        try { autostart.Checked = Autostart.IsEnabled(); }
+        catch (Exception ex)
+        {
+            ErrorLog.Write(ex);
+            autostart.Enabled = false;
+        }
+        autostart.Click += (_, _) => RunTrayAction("Не удалось изменить автозапуск", () =>
+        {
+            Autostart.Set(!autostart.Checked);
+            autostart.Checked = !autostart.Checked;
+        });
 
         var chooseFolder = new Forms.ToolStripMenuItem("Папка сохранения…");
-        chooseFolder.Click += (_, _) => ChooseFolder();
+        chooseFolder.Click += (_, _) => RunTrayAction("Не удалось выбрать папку", ChooseFolder);
 
         var openFolder = new Forms.ToolStripMenuItem("Открыть папку сохранения");
-        openFolder.Click += (_, _) => OpenFolder();
+        openFolder.Click += (_, _) => RunTrayAction("Не удалось открыть папку", OpenFolder);
 
         var quit = new Forms.ToolStripMenuItem("Выход");
         quit.Click += (_, _) =>
@@ -228,6 +238,16 @@ internal sealed partial class TrayController : IDisposable
     {
         if (_shortcutHook.Active) _shortcutHook.Install();
         else _shortcutHook.Uninstall();
+    }
+
+    private void RunTrayAction(string message, Action action)
+    {
+        try { action(); }
+        catch (Exception ex)
+        {
+            ErrorLog.Write(ex);
+            _tray.ShowBalloonTip(6000, message, ex.Message, Forms.ToolTipIcon.Error);
+        }
     }
 
     private void ChooseFolder()

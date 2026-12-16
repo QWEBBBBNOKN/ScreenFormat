@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
@@ -87,7 +88,7 @@ internal static class VideoRecorder
         long audioFrames = 0;
         var interval = TimeSpan.FromSeconds(1d / Fps);
         TimeSpan next = TimeSpan.Zero;
-        Exception? failure = null;
+        ExceptionDispatchInfo? failure = null;
         source.Starting += (_, args) => args.Request.SetActualStartPosition(TimeSpan.Zero);
         source.SampleRequested += (_, args) =>
         {
@@ -112,7 +113,9 @@ internal static class VideoRecorder
                     return;
                 }
                 var time = next == TimeSpan.Zero ? TimeSpan.Zero : session.Elapsed;
-                next = time + interval;
+                // Задержка таймера не должна сдвигать расписание всех следующих кадров.
+                next += interval;
+                if (next <= time) next = time + interval;
                 // Media Foundation читает RGB снизу вверх. Рисуем сразу в буфер кадра.
                 if (!buffers.TryPop(out var bytes))
                     bytes = GC.AllocateArray<byte>(frameSize, pinned: true);
@@ -134,7 +137,7 @@ internal static class VideoRecorder
             }
             catch (Exception ex)
             {
-                failure = ex;
+                failure = ExceptionDispatchInfo.Capture(ex);
                 args.Request.Sample = null;
             }
         };
@@ -148,6 +151,11 @@ internal static class VideoRecorder
         {
             await job.TranscodeAsync();
         }
+        catch (COMException) when (failure != null)
+        {
+            // При пустом потоке Media Foundation может скрыть исходную ошибку захвата.
+            failure.Throw();
+        }
         catch (COMException ex) when (ex.HResult == unchecked((int)0xC00D4A44)
             && session.Token.IsCancellationRequested && next == TimeSpan.Zero && failure == null)
         {
@@ -156,7 +164,7 @@ internal static class VideoRecorder
         }
         if (next == TimeSpan.Zero && failure == null) session.Token.ThrowIfCancellationRequested();
         session.Warning = audio.Warning;
-        if (failure != null) throw failure;
+        failure?.Throw();
         if (next == TimeSpan.Zero || output.Size == 0) throw new IOException("Видео не записано.");
         GC.KeepAlive(source);
     }

@@ -8,7 +8,7 @@ using SkiaSharp;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         var folder = Directory.CreateTempSubdirectory("ScreenFormat-capture-");
         try
@@ -52,11 +52,33 @@ internal static class Program
             }
             catch (ArgumentException) { }
             if (folder.GetFiles("*.invalid").Length != 0) throw new Exception("Partial image left behind.");
+            if (args.Contains("--stress")) StressImages(image, folder.FullName);
             Console.WriteLine("Capture checks passed.");
         }
         finally
         {
             folder.Delete(recursive: true);
+        }
+    }
+
+    private static void StressImages(BitmapSource image, string folder)
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        string[] formats = { "png", "jpg", "webp", "bmp" };
+        for (int i = 1; i <= 1000; i++)
+        {
+            var path = ImageSaver.Save(image, folder, formats[i % formats.Length]);
+            using (var result = SKBitmap.Decode(path))
+            {
+                if (result == null || result.Width != image.PixelWidth || result.Height != image.PixelHeight)
+                    throw new Exception($"Invalid image at iteration {i}.");
+            }
+            File.Delete(path);
+            if (i % 200 != 0) continue;
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            process.Refresh();
+            Console.WriteLine($"images={i} privateMiB={process.PrivateMemorySize64 / 1048576} handles={process.HandleCount}");
         }
     }
 }

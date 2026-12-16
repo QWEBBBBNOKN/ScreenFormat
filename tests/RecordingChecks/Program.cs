@@ -6,10 +6,16 @@ var timeout = TimeSpan.FromSeconds(15);
 
 try
 {
+    await CheckFailure();
     await CheckCancellation(false);
     await CheckCancellation(true);
     await CheckPause(false);
     await CheckPause(true);
+    if (args.Contains("--stress"))
+    {
+        for (int i = 0; i < 30; i++) await CheckPause(i % 2 == 0);
+        Console.WriteLine("30 recording cycles passed.");
+    }
     Console.WriteLine("Recording checks passed.");
 }
 finally
@@ -79,4 +85,17 @@ async Task CheckPause(bool stopWhilePaused)
     if (new FileInfo(path).Length == 0 || folder.GetFiles("*.partial").Length != 0)
         throw new Exception("Video was not finalized.");
     File.Delete(path);
+}
+
+async Task CheckFailure()
+{
+    using var session = new RecordingSession(false, false);
+    var error = new IOException("Synthetic frame failure");
+    try
+    {
+        await VideoRecorder.RecordAsync(area, folder.FullName, session, (_, _) => throw error).WaitAsync(timeout);
+        throw new Exception("Failed frame was reported as success.");
+    }
+    catch (IOException ex) when (ReferenceEquals(ex, error)) { }
+    if (folder.GetFiles().Length != 0) throw new Exception("Failed recording left files.");
 }
