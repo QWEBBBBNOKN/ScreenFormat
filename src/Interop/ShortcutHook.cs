@@ -64,25 +64,20 @@ internal sealed class ShortcutHook : IDisposable
 
             if (!injected)
             {
-                if (PrintScreen && key.vkCode == VK_SNAPSHOT)
+                if (key.vkCode == VK_SNAPSHOT)
                 {
-                    // PrtScn с модификаторами обрабатывает Windows.
-                    if (!Held(VK_CONTROL) && !Held(VK_MENU) && !Held(VK_LWIN) && !Held(VK_RWIN))
+                    // Обрабатываем отпускание даже при смене модификаторов после нажатия.
+                    if (_swallowingPrint)
                     {
-                        if (down)
-                        {
-                            if (!_swallowingPrint)
-                            {
-                                _swallowingPrint = true;
-                                _dispatcher.BeginInvoke(_onTriggered);
-                            }
-                            return (IntPtr)1;
-                        }
-                        if (up && _swallowingPrint)
-                        {
-                            _swallowingPrint = false;
-                            return (IntPtr)1;
-                        }
+                        if (up) _swallowingPrint = false;
+                        return (IntPtr)1;
+                    }
+                    if (down && PrintScreen && !Held(VK_SHIFT) && !Held(VK_CONTROL) &&
+                        !Held(VK_MENU) && !Held(VK_LWIN) && !Held(VK_RWIN))
+                    {
+                        _swallowingPrint = true;
+                        _dispatcher.BeginInvoke(_onTriggered);
+                        return (IntPtr)1;
                     }
                 }
 

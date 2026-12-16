@@ -229,14 +229,23 @@ public partial class PopupWindow : Window
         _closeTimer.Stop();
         StopLife();
         UnregisterHotkeys();
+        ClearPreview();
+    }
+
+    private void ClearPreview()
+    {
+        _pickId++;
         _hiding = false;
         Hide();
+        _image = null;
+        Thumb.Source = null;
     }
 
     private async Task ShowSizesAsync(BitmapSource image, int id)
     {
         foreach (var part in _parts)
         {
+            if (id != _pickId || _saved) return;
             string ext = part.Ext;
             try
             {
@@ -264,11 +273,7 @@ public partial class PopupWindow : Window
         {
             FadeTarget.Opacity = 1 - p;
             Move(hwnd, x, y + (int)Math.Round(p * offset));
-        }, () =>
-        {
-            Hide();
-            _hiding = false;
-        });
+        }, ClearPreview);
     }
 
     private (int X, int Y, int Offset) Place(IntPtr hwnd)
@@ -365,10 +370,11 @@ public partial class PopupWindow : Window
         }
     }
 
-    private async Task SwapTextAsync(string title, string sub)
+    private async Task SwapTextAsync(int pickId, string title, string sub)
     {
         TextStack.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Ms(90)));
         await Task.Delay(90);
+        if (pickId != _pickId) return;
         TitleText.Text = title;
         SubText.Text = sub;
         TextStack.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(170)));
@@ -420,6 +426,7 @@ public partial class PopupWindow : Window
     {
         if (_image == null || _saved) return;
         _saved = true;
+        UnregisterHotkeys();
         int pickId = _pickId;
         StopLife();
         ButtonsRow.IsEnabled = false;
@@ -435,7 +442,8 @@ public partial class PopupWindow : Window
             await minimumPause;
             if (pickId != _pickId) return;  // За время кодирования мог измениться текущий снимок.
 
-            await SwapTextAsync("Сохранено", Path.GetFileName(path));
+            await SwapTextAsync(pickId, "Сохранено", Path.GetFileName(path));
+            if (pickId != _pickId) return;
             ShowCheck();
             _closeTimer.Interval = TimeSpan.FromMilliseconds(1300);
         }
@@ -444,7 +452,8 @@ public partial class PopupWindow : Window
             ErrorLog.Write(ex);
             if (pickId != _pickId) return;
             string reason = ex.Message.Replace('\r', ' ').Replace('\n', ' ');
-            await SwapTextAsync("Не удалось сохранить", reason);
+            await SwapTextAsync(pickId, "Не удалось сохранить", reason);
+            if (pickId != _pickId) return;
             _closeTimer.Interval = TimeSpan.FromMilliseconds(6000);
         }
 

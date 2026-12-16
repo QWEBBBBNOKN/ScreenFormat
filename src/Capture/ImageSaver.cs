@@ -14,21 +14,32 @@ internal static class ImageSaver
         Directory.CreateDirectory(folder);
 
         string stem = DateTime.Now.ToString("'Screenshot' yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
-        string path = Path.Combine(folder, $"{stem}.{ext}");
-        for (int n = 1; File.Exists(path); n++)
-            path = Path.Combine(folder, $"{stem} ({n}).{ext}");
+        for (int n = 0; ; n++)
+        {
+            string name = n == 0 ? stem : $"{stem} ({n})";
+            string path = Path.Combine(folder, $"{name}.{ext}");
+            FileStream file;
+            try
+            {
+                file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            }
+            catch (IOException ex) when ((ex.HResult & 0xFFFF) is 80 or 183)
+            {
+                // Имя уже занято. Не открываем и не удаляем чужой файл.
+                continue;
+            }
 
-        try
-        {
-            using var file = File.Create(path);
-            Encode(source, ext, file);
+            try
+            {
+                using (file) Encode(source, ext, file);
+                return path;
+            }
+            catch
+            {
+                try { File.Delete(path); } catch (Exception ex) { ErrorLog.Write(ex); }
+                throw;
+            }
         }
-        catch
-        {
-            try { if (File.Exists(path)) File.Delete(path); } catch { }
-            throw;
-        }
-        return path;
     }
 
     public static void Encode(BitmapSource source, string ext, Stream output)

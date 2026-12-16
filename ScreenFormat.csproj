@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
+    <InternalsVisibleTo Include="CaptureChecks" />
     <InternalsVisibleTo Include="RecordingChecks" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
   </ItemGroup>

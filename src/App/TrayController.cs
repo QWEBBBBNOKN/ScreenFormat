@@ -14,7 +14,6 @@ internal sealed partial class TrayController : IDisposable
 {
     private const int ScreenshotHotkeyId = 100;
     private const uint ScreenshotKey = 0x53;
-    private static readonly bool CopyToClipboard = true;
 
     private readonly Application _app;
     private readonly Settings _settings = Settings.Load();
@@ -25,7 +24,7 @@ internal sealed partial class TrayController : IDisposable
     private readonly ShortcutHook _shortcutHook;
     private bool _enabled = true;
     private bool _selecting;
-    private DateTime _ignoreClipboardUntil = DateTime.MinValue;
+    private uint _ownClipboardSequence;
 
     public TrayController(Application app)
     {
@@ -96,7 +95,8 @@ internal sealed partial class TrayController : IDisposable
     private void OnClipboardSettled(object? sender, EventArgs e)
     {
         _debounce.Stop();
-        if (_recording != null || !_enabled || DateTime.UtcNow < _ignoreClipboardUntil) return;
+        if (_recording != null || !_enabled || _selecting || SelectorWindow.IsSelecting) return;
+        if (_ownClipboardSequence != 0 && Native.GetClipboardSequenceNumber() == _ownClipboardSequence) return;
 
         var image = ClipboardImage.TryRead();
         if (image != null) _popup.ShowFor(image);
@@ -144,20 +144,11 @@ internal sealed partial class TrayController : IDisposable
 
     private void CopyImageToClipboard(BitmapSource image)
     {
-        if (!CopyToClipboard) return;
-        try
-        {
-            _ignoreClipboardUntil = DateTime.UtcNow.AddMilliseconds(1500);  // Игнорируем собственное обновление буфера, чтобы не открыть панель повторно.
-            Clipboard.SetImage(image);
-        }
-        catch (Exception) { /* Буфер может быть занят другим приложением. */ }
+        Clipboard.SetImage(image);
+        _ownClipboardSequence = Native.GetClipboardSequenceNumber();
     }
 
-    private static void CopyTextToClipboard(string text)
-    {
-        try { Clipboard.SetText(text); }
-        catch (Exception) { }
-    }
+    private static void CopyTextToClipboard(string text) => Clipboard.SetText(text);
 
     private Forms.NotifyIcon BuildTray()
     {

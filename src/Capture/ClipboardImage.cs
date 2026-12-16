@@ -22,10 +22,19 @@ internal static class ClipboardImage
 
     private static BitmapSource? Read()
     {
-        if (!Clipboard.ContainsImage()) return null;
-
         // Предпочитаем PNG, поскольку DIB может потерять прозрачность.
-        if (Clipboard.GetDataObject() is { } data && data.GetDataPresent("PNG") && data.GetData("PNG") is MemoryStream ms)
+        var png = ReadPng(Clipboard.GetDataObject());
+        if (png != null) return png;
+
+        if (!Clipboard.ContainsImage()) return null;
+        var image = Clipboard.GetImage();
+        image?.Freeze();
+        return image;
+    }
+
+    internal static BitmapSource? ReadPng(IDataObject? data)
+    {
+        if (data?.GetDataPresent("PNG") == true && data.GetData("PNG") is MemoryStream ms)
         {
             try
             {
@@ -37,8 +46,6 @@ internal static class ClipboardImage
             catch { /* Используем стандартный формат буфера обмена. */ }
         }
 
-        var image = Clipboard.GetImage();
-        image?.Freeze();
-        return image;
+        return null;
     }
 }

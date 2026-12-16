@@ -60,6 +60,9 @@ internal static class Native
     public struct RECT { public int Left, Top, Right, Bottom; }
 
     [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint GetClipboardSequenceNumber();
+
+    [DllImport("user32.dll", SetLastError = true)]
     public static extern bool AddClipboardFormatListener(IntPtr hwnd);
 
     [DllImport("user32.dll", SetLastError = true)]

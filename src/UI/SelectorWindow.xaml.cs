@@ -360,6 +360,8 @@ public partial class SelectorWindow : Window
     {
         if (_closing) return;
         _closing = true;
+        _sizeTimer.Stop();
+        _sizeToken++;
         IsEnabled = false;
         Loupe.Visibility = Visibility.Collapsed;
         HintPill.BeginAnimation(OpacityProperty, null);

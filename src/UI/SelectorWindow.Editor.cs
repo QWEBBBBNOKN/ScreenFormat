@@ -593,6 +593,7 @@ public partial class SelectorWindow
 
     private void RefreshSizes()
     {
+        if (_activeText != null || _closing || _busy) return;
         int token = ++_sizeToken;
         BitmapSource image;
         try { image = RenderComposite(); }
@@ -639,11 +640,21 @@ public partial class SelectorWindow
         try
         {
             string path = await Task.Run(() => ImageSaver.Save(image, folder, ext));
+            if (_closing) return;
             options.SetLastFormat(ext);
-            options.CopyImage(image);
-            SetStatus("Сохранено: " + System.IO.Path.GetFileName(path));
+            try
+            {
+                options.CopyImage(image);
+                SetStatus("Сохранено: " + System.IO.Path.GetFileName(path));
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Write(ex);
+                SetStatus("Сохранено без копирования");
+                await Task.Delay(1200);
+            }
             await Task.Delay(900);
-            CloseAll();
+            if (!_closing) CloseAll();
         }
         catch (Exception ex)
         {
@@ -665,7 +676,7 @@ public partial class SelectorWindow
             SetStatus("Скопировано");
             _busy = true;
             await Task.Delay(500);
-            CloseAll();
+            if (!_closing) CloseAll();
         }
         catch (Exception ex)
         {
@@ -704,6 +715,7 @@ public partial class SelectorWindow
         try
         {
             string text = (await Task.Run(() => TextRecognizer.RecognizeAsync(source))).Trim();
+            if (_closing) return;
             if (text.Length == 0)
             {
                 SetStatus("Текст не найден");
@@ -713,7 +725,7 @@ public partial class SelectorWindow
             options.CopyText(text);
             SetStatus($"Текст скопирован ({text.Length} симв.)");
             await Task.Delay(1200);
-            CloseAll();
+            if (!_closing) CloseAll();
         }
         catch (Exception ex)
         {
@@ -725,7 +737,7 @@ public partial class SelectorWindow
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (Keyboard.FocusedElement is TextBox) return;
+        if (_closing || Keyboard.FocusedElement is TextBox) return;
 
         if (!_editing)
         {
@@ -733,7 +745,13 @@ public partial class SelectorWindow
             return;
         }
 
-        bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        if (Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (e.Key == Key.Z) Undo();
+            if (e.Key == Key.C) CopyOnly();
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.None) return;
         switch (e.Key)
         {
             case Key.Escape: CloseAll(); break;
@@ -742,8 +760,6 @@ public partial class SelectorWindow
             case Key.D3: case Key.NumPad3: SaveAs("webp"); break;
             case Key.D4: case Key.NumPad4: SaveAs("bmp"); break;
             case Key.Enter: SaveAs(_options?.GetLastFormat() ?? "png"); break;
-            case Key.Z when ctrl: Undo(); break;
-            case Key.C when ctrl: CopyOnly(); break;
             case Key.A: ToggleTool(Tool.Arrow); break;
             case Key.R: ToggleTool(Tool.Rect); break;
             case Key.T: ToggleTool(Tool.Text); break;
