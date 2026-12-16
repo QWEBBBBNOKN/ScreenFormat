@@ -7,8 +7,12 @@ try {
     $name = "ScreenFormat-$version-win-x64"
     $folder = "artifacts/$name"
     New-Item -ItemType Directory "$folder/licenses" -Force | Out-Null
-    Copy-Item dist/ScreenFormat.exe,README.md,CHANGELOG.md $folder
-    if (Test-Path LICENSE) { Copy-Item LICENSE $folder }
+    Copy-Item dist/ScreenFormat.exe,CHANGELOG.md,LICENSE $folder
+    foreach ($readme in 'README.md', 'README.en.md') {
+        $text = Get-Content $readme -Raw -Encoding UTF8
+        $text.Replace('](src/', "](https://github.com/QWEBBBBNOKN/ScreenFormat/tree/v$version/src/") |
+            Set-Content "$folder/$readme" -Encoding UTF8 -NoNewline
+    }
     Copy-Item docs "$folder/" -Recurse -Force
     Copy-Item licenses/*.txt "$folder/licenses/"
     $assets = Get-Content obj/project.assets.json -Raw | ConvertFrom-Json
