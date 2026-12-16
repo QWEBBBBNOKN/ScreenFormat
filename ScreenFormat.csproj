@@ -19,12 +19,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- иконка вшивается в exe и используется ещё и для значка в трее -->
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
   </ItemGroup>
 
   <ItemGroup>
-
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>

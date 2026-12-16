@@ -9,17 +9,15 @@ using Windows.Media.Ocr;
 
 namespace ScreenFormat;
 
-/// <summary>Распознавание текста встроенным в Windows движком (интернет не нужен).</summary>
 internal static class TextRecognizer
 {
     public static async Task<string> RecognizeAsync(BitmapSource source)
     {
-        // язык берётся из профиля пользователя: для русского текста нужен установленный русский язык Windows
         var engine = OcrEngine.TryCreateFromUserProfileLanguages()
                      ?? OcrEngine.TryCreateFromLanguage(new Language("en-US"))
                      ?? throw new InvalidOperationException("В Windows нет языка для распознавания текста.");
 
-        // мелкий текст читается лучше, если картинку увеличить, а слишком большую движок не принимает
+        // Увеличиваем мелкий текст в пределах допустимого размера изображения для OCR.
         int maxSide = Math.Max(source.PixelWidth, source.PixelHeight);
         double scale = maxSide < 1200 ? 2.0 : 1.0;
         if (maxSide * scale > OcrEngine.MaxImageDimension)

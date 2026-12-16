@@ -18,9 +18,7 @@ namespace ScreenFormat;
 
 public partial class PopupWindow : Window
 {
-    // Поставь false, если размытие фона выглядит странно: окно станет просто полупрозрачным.
     private const bool UseBackdropBlur = true;
-    // Клавиши 1-4 и Esc работают глобально, пока окно открыто (даже без фокуса). false = только клик.
     private const bool UseHotkeys = true;
     private const int TimeoutMs = 6000;
     private const int SlideDip = 18;
@@ -54,25 +52,24 @@ public partial class PopupWindow : Window
     private int _animToken;
     private int _pickId;
 
-    // Что плавно проявляется: при размытии это содержимое (само стекло рисует система), иначе вся карточка.
     private UIElement FadeTarget => _backdrop ? Body : Card;
 
     public PopupWindow(Func<string> getFolder)
     {
         _getFolder = getFolder;
-        // Размытие через DWM работает на Windows 11 22H2 (сборка 22621) и новее.
+        // Системный акрил доступен с Windows 11 22H2.
         _backdrop = UseBackdropBlur && Environment.OSVersion.Version.Build >= 22621;
 
         InitializeComponent();
 
-        // Пока окно ни разу не показывали, держим его за экраном, чтобы не мелькнуло в центре.
+        // До первого расчёта позиции окно остаётся за пределами экрана.
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = -32000;
         Top = -32000;
 
         if (_backdrop)
         {
-            // Обычное (не слоистое) окно: только так DWM может нарисовать акрил и скруглить углы.
+            // DWM не применяет акрил к многослойным окнам.
             WindowChrome.SetWindowChrome(this, new WindowChrome
             {
                 CaptionHeight = 0,
@@ -86,7 +83,6 @@ public partial class PopupWindow : Window
         }
         else
         {
-            // Запасной вариант: полупрозрачная карточка со скруглением, рисуем сами.
             AllowsTransparency = true;
             Card.CornerRadius = new CornerRadius(18);
             Card.Background = new SolidColorBrush(Color.FromArgb(0xE1, 18, 20, 26));
@@ -131,7 +127,6 @@ public partial class PopupWindow : Window
         };
         texts.Children.Add(captionText);
 
-        // маленькая «клавиша» в углу: подсказка, какую цифру нажать
         var badge = new Border
         {
             Width = 18,
@@ -157,7 +152,7 @@ public partial class PopupWindow : Window
         layout.Children.Add(badge);
 
         var button = new Button { Style = (Style)FindResource("FormatButton"), Content = layout };
-        button.ApplyTemplate();   // нужно, чтобы достать из шаблона заливку выбранной кнопки
+        button.ApplyTemplate();
         var chosen = (Border)button.Template.FindName("Chosen", button);
         button.Click += (_, _) => Pick(ext);
 
@@ -171,22 +166,19 @@ public partial class PopupWindow : Window
         var source = HwndSource.FromHwnd(hwnd)!;
         source.AddHook(HwndHook);
 
-        // не показывать окно в Alt+Tab
         Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW);
 
         if (_backdrop)
         {
             source.CompositionTarget.BackgroundColor = Colors.Transparent;
             SetDwm(hwnd, 20, 1);  // DWMWA_USE_IMMERSIVE_DARK_MODE
-            SetDwm(hwnd, 33, 2);  // DWMWA_WINDOW_CORNER_PREFERENCE = скруглённые
-            SetDwm(hwnd, 38, 3);  // DWMWA_SYSTEMBACKDROP_TYPE = акрил
+            SetDwm(hwnd, 33, 2);  // DWMWA_WINDOW_CORNER_PREFERENCE
+            SetDwm(hwnd, 38, 3);  // DWMWA_SYSTEMBACKDROP_TYPE
         }
     }
 
     private static void SetDwm(IntPtr hwnd, int attribute, int value) =>
         Native.DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
-
-    // ------------------------------------------------------------ показ и скрытие
 
     public void ShowFor(BitmapSource image)
     {
@@ -212,7 +204,6 @@ public partial class PopupWindow : Window
 
         if (fresh)
         {
-            // выезжает снизу вверх и проявляется
             Move(hwnd, x, y + offset);
             Run(260, EaseOutCubic, p =>
             {
@@ -222,7 +213,7 @@ public partial class PopupWindow : Window
         }
         else
         {
-            _animToken++;   // отменяем возможную анимацию скрытия
+            _animToken++;
             FadeTarget.Opacity = 1;
             Move(hwnd, x, y);
         }
@@ -232,7 +223,6 @@ public partial class PopupWindow : Window
         _ = ShowSizesAsync(image, _pickId);
     }
 
-    /// <summary>Спрятать сразу, без анимации (перед новым снимком экрана).</summary>
     public void HideNow()
     {
         _animToken++;
@@ -243,7 +233,6 @@ public partial class PopupWindow : Window
         Hide();
     }
 
-    /// <summary>Подписи на кнопках заменяются реальным размером файла в каждом формате.</summary>
     private async Task ShowSizesAsync(BitmapSource image, int id)
     {
         foreach (var part in _parts)
@@ -282,12 +271,11 @@ public partial class PopupWindow : Window
         });
     }
 
-    /// <summary>Внизу по центру того экрана, где сейчас курсор.</summary>
     private (int X, int Y, int Offset) Place(IntPtr hwnd)
     {
         var area = Forms.Screen.FromPoint(Forms.Cursor.Position).WorkingArea;
 
-        // Сначала переносим на нужный монитор: так окно примет его масштаб (DPI).
+        // Переносим окно на нужный монитор до расчёта размеров с учётом DPI.
         Move(hwnd, area.Left, area.Top);
         Native.GetWindowRect(hwnd, out var rect);
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
@@ -303,14 +291,10 @@ public partial class PopupWindow : Window
         Native.SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0,
             Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
 
-    // ------------------------------------------------------------ анимации
-
     private static Duration Ms(int ms) => new(TimeSpan.FromMilliseconds(ms));
     private static double EaseOutCubic(double t) => 1 - Math.Pow(1 - t, 3);
     private static double EaseInQuad(double t) => t * t;
 
-    /// <summary>Покадровая анимация: на каждый кадр экрана вызывает step(прогресс 0..1).
-    /// Новая анимация отменяет предыдущую.</summary>
     private void Run(int durationMs, Func<double, double> ease, Action<double> step, Action? done = null)
     {
         int token = ++_animToken;
@@ -351,7 +335,7 @@ public partial class PopupWindow : Window
             p.Label.Color = LabelColor;
             p.Caption.BeginAnimation(SolidColorBrush.ColorProperty, null);
             p.Caption.Color = CaptionColor;
-            p.CaptionText.Text = Array.Find(Formats, f => f.Ext == p.Ext).Caption;   // вместо размера снова обычная подпись
+            p.CaptionText.Text = Array.Find(Formats, f => f.Ext == p.Ext).Caption;
         }
         SetOpacity(TextStack, 1);
         SetOpacity(ThumbDim, 0);
@@ -363,7 +347,6 @@ public partial class PopupWindow : Window
         ButtonsRow.IsEnabled = true;
     }
 
-    /// <summary>Выбранная кнопка заливается цветом, остальные тускнеют.</summary>
     private void HighlightChosen(string ext)
     {
         foreach (var p in _parts)
@@ -391,7 +374,6 @@ public partial class PopupWindow : Window
         TextStack.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(170)));
     }
 
-    /// <summary>Превью затемняется, на нём «выскакивает» галочка.</summary>
     private void ShowCheck()
     {
         ThumbDim.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Ms(220)));
@@ -403,8 +385,6 @@ public partial class PopupWindow : Window
         CheckScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
         CheckScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
     }
-
-    // ------------------------------------------------------------ линия отсчёта
 
     private void StartLife()
     {
@@ -436,8 +416,6 @@ public partial class PopupWindow : Window
         try { _lifeClock?.Controller?.Resume(); } catch (InvalidOperationException) { }
     }
 
-    // ------------------------------------------------------------ сохранение
-
     private async void Pick(string ext)
     {
         if (_image == null || _saved) return;
@@ -449,14 +427,13 @@ public partial class PopupWindow : Window
 
         var image = _image;
         string folder = _getFolder();
-        var minimumPause = Task.Delay(380);   // чтобы подсветка успела проиграть, даже если сохранение мгновенное
+        var minimumPause = Task.Delay(380);
 
         try
         {
-            // кодирование идёт в фоне, интерфейс не замирает
             string path = await Task.Run(() => ImageSaver.Save(image, folder, ext));
             await minimumPause;
-            if (pickId != _pickId) return;    // за это время пришёл новый скриншот
+            if (pickId != _pickId) return;  // За время кодирования мог измениться текущий снимок.
 
             await SwapTextAsync("Сохранено", Path.GetFileName(path));
             ShowCheck();
@@ -466,7 +443,6 @@ public partial class PopupWindow : Window
         {
             ErrorLog.Write(ex);
             if (pickId != _pickId) return;
-            // показываем настоящую причину, а не общую фразу
             string reason = ex.Message.Replace('\r', ' ').Replace('\n', ' ');
             await SwapTextAsync("Не удалось сохранить", reason);
             _closeTimer.Interval = TimeSpan.FromMilliseconds(6000);
@@ -475,19 +451,16 @@ public partial class PopupWindow : Window
         if (pickId == _pickId) _closeTimer.Start();
     }
 
-    // ------------------------------------------------------------ клавиши
-
-    // Windows не отдаёт фокус окнам фоновых программ, поэтому обычные события клавиатуры не придут.
-    // Вместо них на время показа окна регистрируются глобальные горячие клавиши.
+    // Окно не забирает фокус, поэтому на время показа нужны глобальные сочетания.
     private void RegisterHotkeys(IntPtr hwnd)
     {
         if (_hotkeysOn) return;
         for (int i = 0; i < 4; i++)
         {
-            Native.RegisterHotKey(hwnd, 1 + i, Native.MOD_NOREPEAT, (uint)(0x31 + i));  // 1-4
-            Native.RegisterHotKey(hwnd, 5 + i, Native.MOD_NOREPEAT, (uint)(0x61 + i));  // цифровая клавиатура
+            Native.RegisterHotKey(hwnd, 1 + i, Native.MOD_NOREPEAT, (uint)(0x31 + i));
+            Native.RegisterHotKey(hwnd, 5 + i, Native.MOD_NOREPEAT, (uint)(0x61 + i));
         }
-        Native.RegisterHotKey(hwnd, 9, Native.MOD_NOREPEAT, 0x1B);                      // Esc
+        Native.RegisterHotKey(hwnd, 9, Native.MOD_NOREPEAT, 0x1B);
         _hotkeysOn = true;
     }
 
@@ -512,7 +485,6 @@ public partial class PopupWindow : Window
         return IntPtr.Zero;
     }
 
-    // запасной путь, если окно всё же получило фокус (например, после клика)
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
         switch (e.Key)

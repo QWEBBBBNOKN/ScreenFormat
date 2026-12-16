@@ -13,7 +13,6 @@ using System.Windows.Threading;
 
 namespace ScreenFormat;
 
-/// <summary>Вторая половина окна выделения: панель у рамки, мини-редактор, сохранение, закрепление, текст.</summary>
 public partial class SelectorWindow
 {
     private enum Tool { None, Arrow, Rect, Text, Blur }
@@ -24,7 +23,7 @@ public partial class SelectorWindow
         public TextBlock Size = null!;
     }
 
-    private const int PixelBlock = 12;   // размер «пикселей» при размытии
+    private const int PixelBlock = 12;
 
     private static readonly (string Label, string Ext)[] FormatList =
     {
@@ -33,17 +32,17 @@ public partial class SelectorWindow
 
     private static readonly Color[] Palette =
     {
-        Color.FromRgb(0xFF, 0x4D, 0x4F),   // красный
-        Color.FromRgb(0xFF, 0xD4, 0x3B),   // жёлтый
-        Color.FromRgb(0x4A, 0xDE, 0x80),   // зелёный
-        Color.FromRgb(0x4D, 0xA3, 0xFF),   // синий
-        Color.FromRgb(0xFF, 0xFF, 0xFF),   // белый
+        Color.FromRgb(0xFF, 0x4D, 0x4F),
+        Color.FromRgb(0xFF, 0xD4, 0x3B),
+        Color.FromRgb(0x4A, 0xDE, 0x80),
+        Color.FromRgb(0x4D, 0xA3, 0xFF),
+        Color.FromRgb(0xFF, 0xFF, 0xFF),
     };
 
     private readonly List<ToggleButton> _toolButtons = new();
     private readonly List<(Color Color, Ellipse Ring)> _swatches = new();
     private readonly List<Chip> _chips = new();
-    private readonly List<UIElement> _annots = new();        // всё, что нарисовано, по порядку (для отмены)
+    private readonly List<UIElement> _annots = new();
     private readonly DispatcherTimer _sizeTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
 
     private bool _editing;
@@ -57,8 +56,6 @@ public partial class SelectorWindow
     private Point _drawStart, _drawEnd;
     private TextBox? _activeText;
     private int _sizeToken;
-
-    // ------------------------------------------------------------ панель
 
     private void BuildPanel()
     {
@@ -216,7 +213,6 @@ public partial class SelectorWindow
         });
         texts.Children.Add(size);
 
-        // маленькая «клавиша» в углу: подсказка, какую цифру нажать
         var badge = new Border
         {
             Width = 17,
@@ -261,8 +257,6 @@ public partial class SelectorWindow
 
     private void SetStatus(string text) => StatusText.Text = text;
 
-    // ------------------------------------------------------------ вход и выход из режима правки
-
     private void EnterEditMode(Int32Rect px)
     {
         _editing = true;
@@ -270,22 +264,21 @@ public partial class SelectorWindow
         _cropped = new CroppedBitmap(_shot, px);
         _cropped.Freeze();
 
-        // окна остальных мониторов больше не нужны
         foreach (var other in Active.ToArray())
         {
             if (ReferenceEquals(other, this)) continue;
             Active.Remove(other);
             other.FadeAndClose();
         }
-        ReleaseEscHotkey();   // дальше Esc ловит само окно, а не вся система
+        ReleaseEscHotkey();
 
         Loupe.Visibility = Visibility.Collapsed;
         HLine.Visibility = Visibility.Collapsed;
         VLine.Visibility = Visibility.Collapsed;
         SizePill.Visibility = Visibility.Collapsed;
-        SetStatus(SizeText.Text);   // размер выделения теперь показывается в панели
+        SetStatus(SizeText.Text);
 
-        AnnotLayer.Clip = new RectangleGeometry(_selection);   // рисовать можно только внутри выделения
+        AnnotLayer.Clip = new RectangleGeometry(_selection);
         SelectTool(Tool.None);
 
         PositionPanel();
@@ -322,11 +315,11 @@ public partial class SelectorWindow
         double height = EditPanel.DesiredSize.Height;
 
         double left = Math.Max(8, Math.Min(_selection.X, Root.ActualWidth - width - 8));
-        double top = _selection.Bottom + 12;                       // сначала пробуем под рамкой
+        double top = _selection.Bottom + 12;
         if (top + height > Root.ActualHeight - 8)
         {
-            top = _selection.Y - height - 12;                      // не влезло: над рамкой
-            if (top < 8) top = Math.Max(8, _selection.Bottom - height - 12);   // нигде нет места: внутри
+            top = _selection.Y - height - 12;
+            if (top < 8) top = Math.Max(8, _selection.Bottom - height - 12);
         }
         Canvas.SetLeft(EditPanel, left);
         Canvas.SetTop(EditPanel, top);
@@ -337,8 +330,6 @@ public partial class SelectorWindow
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         });
     }
-
-    // ------------------------------------------------------------ пометки
 
     private void BeginAnnotation(Point pos)
     {
@@ -375,7 +366,7 @@ public partial class SelectorWindow
                         Viewbox = new Rect(0, 0, 1, 1),
                     },
                 };
-                RenderOptions.SetBitmapScalingMode(_drawing, BitmapScalingMode.NearestNeighbor);   // чёткие квадраты
+                RenderOptions.SetBitmapScalingMode(_drawing, BitmapScalingMode.NearestNeighbor);
                 break;
             default:
                 return;
@@ -392,7 +383,6 @@ public partial class SelectorWindow
     {
         if (_drawing == null) return;
 
-        // не выходим за границы выделения
         p = new Point(
             Math.Max(_selection.Left, Math.Min(_selection.Right, p.X)),
             Math.Max(_selection.Top, Math.Min(_selection.Bottom, p.Y)));
@@ -412,7 +402,6 @@ public partial class SelectorWindow
 
         if (_drawing.Fill is ImageBrush brush)
         {
-            // показываем кусочек уменьшенного снимка ровно под этим прямоугольником
             double sx = _shot.PixelWidth / Root.ActualWidth / PixelBlock;
             double sy = _shot.PixelHeight / Root.ActualHeight / PixelBlock;
             brush.Viewbox = new Rect(rect.X * sx, rect.Y * sy, Math.Max(0.01, rect.Width * sx), Math.Max(0.01, rect.Height * sy));
@@ -439,7 +428,6 @@ public partial class SelectorWindow
         ScheduleSizeRefresh();
     }
 
-    /// <summary>Стрелка: линия и треугольный наконечник на конце.</summary>
     private static Geometry ArrowGeometry(Point a, Point b)
     {
         double dx = b.X - a.X, dy = b.Y - a.Y;
@@ -447,10 +435,10 @@ public partial class SelectorWindow
         var geometry = new StreamGeometry();
         if (length < 1) return geometry;
 
-        double ux = dx / length, uy = dy / length;      // единичный вектор вдоль стрелки
-        double head = Math.Min(22, length * 0.7);       // длина наконечника
+        double ux = dx / length, uy = dy / length;
+        double head = Math.Min(22, length * 0.7);
         double baseX = b.X - ux * head, baseY = b.Y - uy * head;
-        double wing = head * 0.45;                      // половина ширины наконечника
+        double wing = head * 0.45;
 
         using (var c = geometry.Open())
         {
@@ -465,7 +453,7 @@ public partial class SelectorWindow
         return geometry;
     }
 
-    /// <summary>Уменьшенная копия снимка. Растянутая назад без сглаживания, она даёт эффект «квадратиков».</summary>
+    // Мозаика получается при увеличении уменьшенного снимка без сглаживания.
     private BitmapSource MakePixelSource()
     {
         var small = new TransformedBitmap(_shot, new ScaleTransform(1.0 / PixelBlock, 1.0 / PixelBlock));
@@ -510,7 +498,6 @@ public partial class SelectorWindow
         }, DispatcherPriority.Input);
     }
 
-    /// <summary>Превращает набираемый текст в обычную надпись (или убирает, если пусто).</summary>
     private void CommitActiveText()
     {
         var box = _activeText;
@@ -532,7 +519,7 @@ public partial class SelectorWindow
             FontSize = box.FontSize,
             FontWeight = box.FontWeight,
             Foreground = box.Foreground,
-            Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0)),   // подложка, чтобы читалось на любом фоне
+            Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0)),
             Padding = new Thickness(5, 3, 5, 3),
             IsHitTestVisible = false,
         };
@@ -548,7 +535,7 @@ public partial class SelectorWindow
     {
         if (_activeText != null)
         {
-            AnnotLayer.Children.Remove(_activeText);   // набираемый текст просто отменяем
+            AnnotLayer.Children.Remove(_activeText);
             _activeText = null;
             return;
         }
@@ -560,9 +547,7 @@ public partial class SelectorWindow
         ScheduleSizeRefresh();
     }
 
-    // ------------------------------------------------------------ готовая картинка и размеры файлов
-
-    /// <summary>Вырезанная область вместе с пометками, в реальных пикселях.</summary>
+    // Сводим снимок и пометки в исходном разрешении экрана.
     private BitmapSource RenderComposite()
     {
         CommitActiveText();
@@ -578,8 +563,8 @@ public partial class SelectorWindow
         {
             dc.DrawImage(crop, new Rect(0, 0, crop.PixelWidth, crop.PixelHeight));
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, crop.PixelWidth, crop.PixelHeight)));
-            dc.PushTransform(new ScaleTransform(sx, sy));                            // из условных единиц в пиксели
-            dc.PushTransform(new TranslateTransform(-_cropPx.X / sx, -_cropPx.Y / sy)); // начало координат в угол выделения
+            dc.PushTransform(new ScaleTransform(sx, sy));
+            dc.PushTransform(new TranslateTransform(-_cropPx.X / sx, -_cropPx.Y / sy));
             var brush = new VisualBrush(AnnotLayer)
             {
                 ViewboxUnits = BrushMappingMode.Absolute,
@@ -603,7 +588,7 @@ public partial class SelectorWindow
         _sizeToken++;
         foreach (var chip in _chips) chip.Size.Text = "…";
         _sizeTimer.Stop();
-        _sizeTimer.Start();   // пересчёт через 0,4 с после последнего изменения, а не на каждое движение
+        _sizeTimer.Start();  // Пересчитываем размеры файлов после паузы в редактировании.
     }
 
     private void RefreshSizes()
@@ -633,8 +618,6 @@ public partial class SelectorWindow
         }
     }
 
-    // ------------------------------------------------------------ действия
-
     private async void SaveAs(string ext)
     {
         if (_busy || !_editing) return;
@@ -655,7 +638,6 @@ public partial class SelectorWindow
         string folder = options.GetFolder();
         try
         {
-            // кодирование идёт в фоне, окно не зависает
             string path = await Task.Run(() => ImageSaver.Save(image, folder, ext));
             options.SetLastFormat(ext);
             options.CopyImage(image);
@@ -699,7 +681,7 @@ public partial class SelectorWindow
         try
         {
             var image = RenderComposite();
-            PinWindow.Pin(image, _bx + _cropPx.X, _by + _cropPx.Y);   // ровно на то место, где была область
+            PinWindow.Pin(image, _bx + _cropPx.X, _by + _cropPx.Y);
             CloseAll();
         }
         catch (Exception ex)
@@ -718,7 +700,7 @@ public partial class SelectorWindow
         CommitActiveText();
         _busy = true;
         SetStatus("Распознаю текст…");
-        var source = _cropped;   // распознаём исходную картинку, без стрелок и размытия
+        var source = _cropped;  // OCR работает с исходным выделением без пометок.
         try
         {
             string text = (await Task.Run(() => TextRecognizer.RecognizeAsync(source))).Trim();
@@ -741,11 +723,9 @@ public partial class SelectorWindow
         }
     }
 
-    // ------------------------------------------------------------ клавиши
-
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (Keyboard.FocusedElement is TextBox) return;   // идёт набор текста, клавиши не трогаем
+        if (Keyboard.FocusedElement is TextBox) return;
 
         if (!_editing)
         {

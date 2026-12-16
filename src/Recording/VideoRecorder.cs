@@ -1,10 +1,8 @@
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
-using System.Threading;
 using System.Threading.Tasks;
 using Windows.Media.Core;
 using Windows.Media.MediaProperties;
@@ -66,7 +64,6 @@ internal static class VideoRecorder
         profile.Video.Bitrate = Math.Clamp(w * h * 5, 800000u, 48000000u);
         profile.Video.FrameRate.Numerator = Fps;
         profile.Video.FrameRate.Denominator = 1;
-
 
         long audioFrames = 0;
         var interval = TimeSpan.FromSeconds(1d / Fps);

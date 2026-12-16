@@ -17,7 +17,6 @@
             <GradientStop Color="#B9A6FF" Offset="1"/>
         </LinearGradientBrush>
 
-        <!-- переключатель инструмента (стрелка, рамка, текст, размытие) -->
         <Style x:Key="ToolToggle" TargetType="ToggleButton">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -45,7 +44,6 @@
             </Setter>
         </Style>
 
-        <!-- обычная кнопка-иконка (отмена, закрыть, цвета) -->
         <Style x:Key="IconBtn" TargetType="Button">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -70,7 +68,6 @@
             </Setter>
         </Style>
 
-        <!-- плитка формата с размером файла -->
         <Style x:Key="Chip" TargetType="Button">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -102,13 +99,11 @@
             </Setter>
         </Style>
 
-        <!-- последний выбранный формат: подсвечен -->
         <Style x:Key="ChipPrimary" TargetType="Button" BasedOn="{StaticResource Chip}">
             <Setter Property="Background" Value="#2B8EC5FF"/>
             <Setter Property="BorderBrush" Value="#708EC5FF"/>
         </Style>
 
-        <!-- текстовая кнопка действия -->
         <Style x:Key="Ghost" TargetType="Button">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -138,13 +133,10 @@
     </Window.Resources>
 
     <Grid x:Name="Root" ClipToBounds="True">
-        <!-- замороженный снимок экрана, неотличимый от настоящего -->
         <Image x:Name="Shot" Stretch="Fill"/>
 
-        <!-- декор выделения: затемнение, рамка, уголки, лупа -->
         <Canvas x:Name="Layer" IsHitTestVisible="False">
 
-            <!-- затемнение со «вырезом» под выделение -->
             <Path x:Name="Dim" Fill="#A0080A0E" Opacity="0">
                 <Path.Data>
                     <GeometryGroup FillRule="EvenOdd">
@@ -154,14 +146,11 @@
                 </Path.Data>
             </Path>
 
-            <!-- тонкие направляющие-перекрестие до начала выделения -->
             <Line x:Name="HLine" Stroke="#59B7D4FF" StrokeThickness="1" StrokeDashArray="2 4" Visibility="Collapsed"/>
             <Line x:Name="VLine" Stroke="#59B7D4FF" StrokeThickness="1" StrokeDashArray="2 4" Visibility="Collapsed"/>
 
-            <!-- «бегущие муравьи» по границе -->
             <Rectangle x:Name="Frame" Stroke="#D9FFFFFF" StrokeThickness="1" StrokeDashArray="3 3" Visibility="Collapsed"/>
 
-            <!-- светящиеся уголки -->
             <Path x:Name="Corners" Stroke="{StaticResource AccentBrush}" StrokeThickness="3"
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                   Visibility="Collapsed">
@@ -170,18 +159,15 @@
                 </Path.Effect>
             </Path>
 
-            <!-- размер выделения в пикселях -->
             <Border x:Name="SizePill" CornerRadius="9" Padding="10,5" Visibility="Collapsed"
                     Background="#E0121419" BorderBrush="#2EFFFFFF" BorderThickness="1">
                 <TextBlock x:Name="SizeText" FontSize="12" FontWeight="SemiBold" Foreground="#EEF1F6"/>
             </Border>
 
-            <!-- лупа у курсора: пиксели крупно + цвет под курсором -->
             <Grid x:Name="Loupe" Width="134" Height="184" Visibility="Collapsed">
                 <Ellipse Width="134" Height="134" VerticalAlignment="Top" Fill="#E8121419"/>
                 <Ellipse x:Name="LoupeView" Width="126" Height="126" Margin="0,4,0,0" VerticalAlignment="Top"
                          RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-                <!-- квадрат ровно в один пиксель по центру -->
                 <Rectangle Width="6" Height="6" Margin="0,64,0,0" VerticalAlignment="Top"
                            Stroke="#F2FFFFFF" StrokeThickness="1.2"/>
                 <Ellipse Width="134" Height="134" VerticalAlignment="Top"
@@ -198,15 +184,12 @@
             </Grid>
         </Canvas>
 
-        <!-- пометки пользователя: стрелки, рамки, текст, размытие. Рисуются кодом -->
         <Canvas x:Name="AnnotLayer"/>
 
-        <!-- короткая белая вспышка на выделенном участке в момент выбора -->
         <Canvas x:Name="FlashLayer" IsHitTestVisible="False">
             <Border x:Name="Flash" Background="White" Opacity="0"/>
         </Canvas>
 
-        <!-- панель у рамки: инструменты, форматы с размерами, действия -->
         <Canvas x:Name="UiLayer">
             <Border x:Name="EditPanel" Width="432" Visibility="Collapsed" Opacity="0"
                     CornerRadius="16" Padding="10" Cursor="Arrow"
@@ -253,7 +236,6 @@
             </Border>
         </Canvas>
 
-        <!-- подсказка сверху по центру -->
         <Border x:Name="HintPill" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,30,0,0"
                 CornerRadius="14" Padding="16,8" Opacity="0" IsHitTestVisible="False"
                 Background="#E0121419" BorderBrush="#2EFFFFFF" BorderThickness="1">

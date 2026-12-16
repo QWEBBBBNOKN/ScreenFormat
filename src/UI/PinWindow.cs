@@ -10,11 +10,9 @@ using System.Windows.Shapes;
 
 namespace ScreenFormat;
 
-/// <summary>Скриншот, «приколотый» поверх всех окон. Таскается мышью, колесо меняет прозрачность,
-/// двойной клик, правая кнопка или крестик закрывают.</summary>
 internal sealed class PinWindow : Window
 {
-    private const double Shadow = 16;   // запас вокруг картинки под тень
+    private const double Shadow = 16;
 
     private PinWindow(BitmapSource image)
     {
@@ -94,14 +92,13 @@ internal sealed class PinWindow : Window
         MouseWheel += (_, e) => Opacity = Math.Clamp(Opacity + (e.Delta > 0 ? 0.1 : -0.1), 0.2, 1.0);
     }
 
-    /// <summary>Показывает картинку ровно на том месте экрана, где она была снята (x, y в пикселях).</summary>
     public static void Pin(BitmapSource image, int x, int y)
     {
         var window = new PinWindow(image);
         window.Show();
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
 
-        // Сначала на нужный монитор: окно примет его масштаб (DPI), и только потом растягиваем до размера картинки.
+        // Сначала меняем монитор, чтобы WPF применил его DPI до изменения размера окна.
         Native.SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0,
             Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         double scale = VisualTreeHelper.GetDpi(window).DpiScaleX;

@@ -4,11 +4,7 @@ using System.Windows.Threading;
 
 namespace ScreenFormat;
 
-/// <summary>
-/// Перехватывает системные клавиши раньше Windows: Win+Shift+S и PrtScn.
-/// Обычная регистрация хоткея тут не подходит: эти сочетания уже заняты самой Windows,
-/// и RegisterHotKey вернёт отказ. Хук видит каждое нажатие и может его «съесть».
-/// </summary>
+// Системные сочетания уже заняты Windows, поэтому используется клавиатурный хук.
 internal sealed class ShortcutHook : IDisposable
 {
     private const int WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105;
@@ -17,20 +13,17 @@ internal sealed class ShortcutHook : IDisposable
     private const int VK_S = 0x53, VK_SNAPSHOT = 0x2C;
     private const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
 
-    private readonly Native.LowLevelKeyboardProc _proc;   // ссылка нужна, иначе сборщик мусора удалит делегат и хук упадёт
+    private readonly Native.LowLevelKeyboardProc _proc;  // Сохраняем ссылку на делегат на всё время работы нативного хука.
     private readonly Action _onTriggered;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private IntPtr _hook;
     private bool _swallowingWinShiftS;
     private bool _swallowingPrint;
 
-    /// <summary>Перехватывать Win+Shift+S (вместо ножниц).</summary>
     public bool WinShiftS { get; set; }
 
-    /// <summary>Перехватывать PrtScn (вместо снимка всего экрана или «Ножниц»).</summary>
     public bool PrintScreen { get; set; }
 
-    /// <summary>Нужен ли хук хоть для одного сочетания.</summary>
     public bool Active => WinShiftS || PrintScreen;
 
     public ShortcutHook(Action onTriggered)
@@ -73,7 +66,7 @@ internal sealed class ShortcutHook : IDisposable
             {
                 if (PrintScreen && key.vkCode == VK_SNAPSHOT)
                 {
-                    // PrtScn без Ctrl, Alt и Win: свой выделитель. С модификаторами оставляем системе.
+                    // PrtScn с модификаторами обрабатывает Windows.
                     if (!Held(VK_CONTROL) && !Held(VK_MENU) && !Held(VK_LWIN) && !Held(VK_RWIN))
                     {
                         if (down)
@@ -83,7 +76,7 @@ internal sealed class ShortcutHook : IDisposable
                                 _swallowingPrint = true;
                                 _dispatcher.BeginInvoke(_onTriggered);
                             }
-                            return (IntPtr)1;   // и первое нажатие, и автоповтор не отдаём системе
+                            return (IntPtr)1;
                         }
                         if (up && _swallowingPrint)
                         {
@@ -95,14 +88,14 @@ internal sealed class ShortcutHook : IDisposable
 
                 if (WinShiftS && key.vkCode == VK_S)
                 {
-                    if (down && _swallowingWinShiftS) return (IntPtr)1;   // автоповтор удерживаемой клавиши
+                    if (down && _swallowingWinShiftS) return (IntPtr)1;
 
                     if (down && (Held(VK_LWIN) || Held(VK_RWIN)) && Held(VK_SHIFT) && !Held(VK_CONTROL) && !Held(VK_MENU))
                     {
                         _swallowingWinShiftS = true;
                         MaskStartMenu();
-                        _dispatcher.BeginInvoke(_onTriggered);   // хук должен отработать мгновенно, всё тяжёлое потом
-                        return (IntPtr)1;                        // система сочетание не увидит, ножницы не запустятся
+                        _dispatcher.BeginInvoke(_onTriggered);  // Откладываем захват, чтобы не блокировать клавиатурный хук.
+                        return (IntPtr)1;
                     }
 
                     if (up && _swallowingWinShiftS)
@@ -116,12 +109,11 @@ internal sealed class ShortcutHook : IDisposable
         return Native.CallNextHookEx(_hook, nCode, wParam, lParam);
     }
 
-    /// <summary>Пустое нажатие «неназначенной» клавиши, пока Win зажата. Без него Windows решила бы, что
-    /// Win нажимали отдельно, и при отпускании открыла бы меню «Пуск».</summary>
+    // Синтетическое нажатие предотвращает открытие меню «Пуск» при отпускании Win.
     private static void MaskStartMenu()
     {
         var inputs = new Native.INPUT[2];
-        inputs[0].type = 1;   // INPUT_KEYBOARD
+        inputs[0].type = 1;
         inputs[0].u.ki = new Native.KEYBDINPUT { wVk = 0xE8 };
         inputs[1].type = 1;
         inputs[1].u.ki = new Native.KEYBDINPUT { wVk = 0xE8, dwFlags = KEYEVENTF_KEYUP };

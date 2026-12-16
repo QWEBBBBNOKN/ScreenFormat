@@ -13,7 +13,6 @@ using Forms = System.Windows.Forms;
 
 namespace ScreenFormat;
 
-/// <summary>Что выделителю нужно от остальной программы: папка, последний формат, буфер обмена.</summary>
 internal sealed record SelectorOptions(
     Func<string> GetFolder,
     Func<string> GetLastFormat,
@@ -21,18 +20,13 @@ internal sealed record SelectorOptions(
     Action<BitmapSource> CopyImage,
     Action<string> CopyText,
     Action<System.Drawing.Rectangle> Record,
-    bool VideoOnly, Settings AudioSettings);
+    bool VideoOnly,
+    Settings AudioSettings);
 
-/// <summary>
-/// Собственная область выделения с мини-редактором. Снимок экрана замораживается, поверх него рисуется
-/// затемнение с «вырезом». После выделения рядом с рамкой появляется панель: пометки, форматы с размерами
-/// файлов, копирование, закрепление и распознавание текста.
-/// На каждый монитор открывается своё окно, так масштаб (DPI) у каждого верный.
-/// </summary>
 public partial class SelectorWindow : Window
 {
     private const int EscHotkeyId = 20;
-    private const double MinSide = 6;   // меньше этого размера считаем случайным кликом
+    private const double MinSide = 6;
 
     private static readonly List<SelectorWindow> Active = new();
     private static SelectorOptions? _options;
@@ -41,15 +35,13 @@ public partial class SelectorWindow : Window
     public static bool IsSelecting => Active.Count > 0;
 
     private readonly BitmapSource _shot;
-    private readonly int _bx, _by, _bw, _bh;   // положение и размер монитора в пикселях
+    private readonly int _bx, _by, _bw, _bh;
     private readonly bool _showHint;
     private readonly ImageBrush _loupeBrush;
     private Point _start;
     private Rect _selection;
     private bool _dragging;
     private bool _closing;
-
-    // ------------------------------------------------------------ запуск
 
     internal static void Begin(SelectorOptions options)
     {
@@ -58,7 +50,7 @@ public partial class SelectorWindow : Window
 
         try
         {
-            // Сначала снимаем ВСЕ мониторы, и только потом показываем окна, иначе в кадр попадут они сами.
+            // Снимаем все мониторы до создания окон, чтобы оверлеи не попали в кадр.
             var cursorScreen = Forms.Screen.FromPoint(Forms.Cursor.Position);
             var shots = Forms.Screen.AllScreens
                 .Select(s => (Screen: s, Shot: ScreenCapture.Capture(s.Bounds.Left, s.Bounds.Top, s.Bounds.Width, s.Bounds.Height)))
@@ -73,7 +65,7 @@ public partial class SelectorWindow : Window
 
             foreach (var window in Active) window.ShowOnScreen();
 
-            // Esc ловим глобально, пока идёт выделение: у только что показанного окна фокуса может не быть
+            // До получения фокуса окном Esc обрабатывается глобально.
             var primary = Active.FirstOrDefault(w => w._showHint) ?? Active[0];
             _escHwnd = new WindowInteropHelper(primary).Handle;
             Native.RegisterHotKey(_escHwnd, EscHotkeyId, Native.MOD_NOREPEAT, 0x1B);
@@ -81,7 +73,6 @@ public partial class SelectorWindow : Window
         }
         catch (Exception)
         {
-            // не оставляем на экране полупоказанные окна, а ошибку отдаём вызывающему
             foreach (var window in Active.ToArray())
             {
                 try { window.Close(); } catch { }
@@ -103,7 +94,6 @@ public partial class SelectorWindow : Window
         if (_options?.VideoOnly == true)
             ((TextBlock)HintPill.Child).Text = "Выделите область для записи видео • Esc — отмена";
 
-        // кисть лупы показывает маленький кусочек снимка (21 пиксель в ширину), растянутый на круг
         _loupeBrush = new ImageBrush(shot) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute };
         LoupeView.Fill = _loupeBrush;
 
@@ -111,7 +101,6 @@ public partial class SelectorWindow : Window
         SelRect.Rect = Rect.Empty;
         SizeChanged += (_, _) => FullRect.Rect = new Rect(0, 0, Root.ActualWidth, Root.ActualHeight);
 
-        // «бегущие муравьи»: штрихи рамки медленно едут по кругу
         Frame.BeginAnimation(Shape.StrokeDashOffsetProperty,
             new DoubleAnimation(0, 6, TimeSpan.FromMilliseconds(600)) { RepeatBehavior = RepeatBehavior.Forever });
 
@@ -129,8 +118,7 @@ public partial class SelectorWindow : Window
         Show();
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
 
-        // Сначала переносим крошечное окно на нужный монитор: оно примет его масштаб (DPI),
-        // и только потом растягиваем на весь монитор. Так WPF не пересчитает размер на лету.
+        // Сначала переносим окно на монитор, чтобы WPF применил его DPI до изменения размера.
         Native.SetWindowPos(hwnd, IntPtr.Zero, _bx, _by, 0, 0,
             Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         Native.SetWindowPos(hwnd, IntPtr.Zero, _bx, _by, _bw, _bh,
@@ -138,7 +126,6 @@ public partial class SelectorWindow : Window
         UpdateLayout();
         FullRect.Rect = new Rect(0, 0, Root.ActualWidth, Root.ActualHeight);
 
-        // затемнение «наплывает», а подсказка появляется чуть позже
         Dim.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
         if (_showHint)
         {
@@ -146,8 +133,6 @@ public partial class SelectorWindow : Window
                 new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = TimeSpan.FromMilliseconds(120) });
         }
     }
-
-    // ------------------------------------------------------------ мышь
 
     private Point Clamp(Point p) =>
         new(Math.Max(0, Math.Min(Root.ActualWidth, p.X)), Math.Max(0, Math.Min(Root.ActualHeight, p.Y)));
@@ -164,7 +149,7 @@ public partial class SelectorWindow : Window
                 if (_tool != Tool.None) BeginAnnotation(pos);
                 return;
             }
-            LeaveEditMode();   // клик за пределами выделения: выделяем заново
+            LeaveEditMode();
         }
 
         _start = pos;
@@ -209,11 +194,11 @@ public partial class SelectorWindow : Window
 
         if (_selection.Width < MinSide || _selection.Height < MinSide)
         {
-            ResetSelection();   // случайный клик: начинаем заново
+            ResetSelection();
             return;
         }
 
-        // из координат окна (DIP) в пиксели снимка
+        // Переводим координаты WPF из DIP в пиксели снимка.
         double sx = _shot.PixelWidth / Root.ActualWidth;
         double sy = _shot.PixelHeight / Root.ActualHeight;
         int x = Math.Max(0, (int)Math.Round(_selection.X * sx));
@@ -232,7 +217,6 @@ public partial class SelectorWindow : Window
             return;
         }
 
-        // вспышка «как у фотоаппарата» на выделенном участке
         Canvas.SetLeft(Flash, _selection.X);
         Canvas.SetTop(Flash, _selection.Y);
         Flash.Width = _selection.Width;
@@ -255,12 +239,8 @@ public partial class SelectorWindow : Window
 
     private void OnCancel(object sender, MouseButtonEventArgs e) => CloseAll();
 
-    /// <summary>Клики по самой панели не должны начинать выделение или рисование.</summary>
     private void OnPanelMouse(object sender, MouseButtonEventArgs e) => e.Handled = true;
 
-    // ------------------------------------------------------------ рисование выделения
-
-    /// <summary>Лупа: крупно показывает пиксели вокруг курсора и цвет пикселя под ним.</summary>
     private void UpdateLoupe(Point p)
     {
         double sx = _shot.PixelWidth / Root.ActualWidth;
@@ -270,12 +250,11 @@ public partial class SelectorWindow : Window
 
         _loupeBrush.Viewbox = new Rect(px - 10, py - 10, 21, 21);
 
-        var pixel = new byte[4];   // порядок байт в снимке: синий, зелёный, красный, пустой
+        var pixel = new byte[4];
         _shot.CopyPixels(new Int32Rect(px, py, 1, 1), pixel, 4, 0);
         Swatch.Fill = new SolidColorBrush(Color.FromRgb(pixel[2], pixel[1], pixel[0]));
         LoupeText.Text = $"{px}, {py}   #{pixel[2]:X2}{pixel[1]:X2}{pixel[0]:X2}";
 
-        // справа внизу от курсора, а у краёв экрана переворачиваем в другую сторону
         double left = p.X + 26, top = p.Y + 26;
         if (left + Loupe.Width > Root.ActualWidth - 8) left = p.X - 26 - Loupe.Width;
         if (top + Loupe.Height > Root.ActualHeight - 8) top = p.Y - 26 - Loupe.Height;
@@ -295,7 +274,7 @@ public partial class SelectorWindow : Window
     private void ApplySelection(Rect rect)
     {
         _selection = rect;
-        SelRect.Rect = rect;   // вырез в затемнении
+        SelRect.Rect = rect;
 
         Frame.Visibility = Visibility.Visible;
         Canvas.SetLeft(Frame, rect.X);
@@ -306,7 +285,6 @@ public partial class SelectorWindow : Window
         Corners.Visibility = Visibility.Visible;
         Corners.Data = BuildCorners(rect);
 
-        // размер показываем в реальных пикселях экрана, а не в условных единицах WPF
         double sx = _shot.PixelWidth / Root.ActualWidth;
         double sy = _shot.PixelHeight / Root.ActualHeight;
         SizeText.Text = $"{Math.Round(rect.Width * sx)} × {Math.Round(rect.Height * sy)}";
@@ -316,7 +294,7 @@ public partial class SelectorWindow : Window
         double pillW = SizePill.DesiredSize.Width, pillH = SizePill.DesiredSize.Height;
         double left = Math.Max(8, Math.Min(rect.X, Root.ActualWidth - pillW - 8));
         double top = rect.Y - pillH - 10;
-        if (top < 8) top = rect.Y + 10;   // не помещается сверху, кладём внутрь
+        if (top < 8) top = rect.Y + 10;
         Canvas.SetLeft(SizePill, left);
         Canvas.SetTop(SizePill, top);
     }
@@ -330,7 +308,6 @@ public partial class SelectorWindow : Window
         SizePill.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Четыре угловых «скобки» вместо сплошной рамки.</summary>
     private static Geometry BuildCorners(Rect r)
     {
         double a = Math.Min(18, Math.Min(r.Width, r.Height) / 2);
@@ -352,8 +329,6 @@ public partial class SelectorWindow : Window
         return geometry;
     }
 
-    // ------------------------------------------------------------ закрытие
-
     private IntPtr HwndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == Native.WM_HOTKEY && wParam.ToInt32() == EscHotkeyId)
@@ -364,7 +339,6 @@ public partial class SelectorWindow : Window
         return IntPtr.Zero;
     }
 
-    /// <summary>Снимает глобальный Esc: в режиме правки отмену ловит само окно.</summary>
     private static void ReleaseEscHotkey()
     {
         if (_escHwnd == IntPtr.Zero) return;
@@ -372,7 +346,6 @@ public partial class SelectorWindow : Window
         _escHwnd = IntPtr.Zero;
     }
 
-    /// <summary>Закрывает все окна выделения.</summary>
     internal static void CloseAll()
     {
         if (!IsSelecting) return;
