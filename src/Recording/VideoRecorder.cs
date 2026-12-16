@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Windows.Media.Core;
@@ -14,8 +16,21 @@ internal static class VideoRecorder
 {
     private const int Fps = 30;
 
-    public static async Task<string> RecordAsync(Rectangle area, string folder, RecordingSession session)
+    public static Task<string> RecordAsync(Rectangle area, string folder, RecordingSession session) =>
+        RecordAsync(area, folder, session, CaptureFrame);
+
+    private static void CaptureFrame(Graphics graphics, Rectangle area)
     {
+        graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
+        var pos = System.Windows.Forms.Cursor.Position;
+        System.Windows.Forms.Cursors.Default.Draw(graphics, new Rectangle(pos.X - area.X, pos.Y - area.Y, 32, 32));
+    }
+
+    internal static async Task<string> RecordAsync(Rectangle area, string folder, RecordingSession session,
+        Action<Graphics, Rectangle> drawFrame)
+    {
+        session.Token.ThrowIfCancellationRequested();
+
         // H.264 требует чётные размеры. Не захватываем пиксели вне выделения.
         area.Width &= ~1;
         area.Height &= ~1;
@@ -30,7 +45,7 @@ internal static class VideoRecorder
             try
             {
                 using var output = file.AsRandomAccessStream();
-                await EncodeAsync(area, output, session);
+                await EncodeAsync(area, output, session, drawFrame);
             }
             catch
             {
@@ -43,7 +58,8 @@ internal static class VideoRecorder
         return path;
     }
 
-    private static async Task EncodeAsync(Rectangle area, Windows.Storage.Streams.IRandomAccessStream output, RecordingSession session)
+    private static async Task EncodeAsync(Rectangle area, Windows.Storage.Streams.IRandomAccessStream output,
+        RecordingSession session, Action<Graphics, Rectangle> drawFrame)
     {
         uint w = (uint)area.Width, h = (uint)area.Height;
         var raw = VideoEncodingProperties.CreateUncompressed(MediaEncodingSubtypes.Bgra8, w, h);
@@ -65,6 +81,9 @@ internal static class VideoRecorder
         profile.Video.FrameRate.Numerator = Fps;
         profile.Video.FrameRate.Denominator = 1;
 
+        var buffers = new ConcurrentStack<byte[]>();
+        int stride = area.Width * 4;
+        int frameSize = checked(stride * area.Height);
         long audioFrames = 0;
         var interval = TimeSpan.FromSeconds(1d / Fps);
         TimeSpan next = TimeSpan.Zero;
@@ -95,17 +114,21 @@ internal static class VideoRecorder
                 var time = next == TimeSpan.Zero ? TimeSpan.Zero : session.Elapsed;
                 next = time + interval;
                 // Media Foundation читает RGB снизу вверх. Рисуем сразу в буфер кадра.
-                int stride = area.Width * 4;
-                var bytes = GC.AllocateArray<byte>(stride * area.Height, pinned: true);
-                var bottom = System.Runtime.InteropServices.Marshal.UnsafeAddrOfPinnedArrayElement(bytes, bytes.Length - stride);
+                if (!buffers.TryPop(out var bytes))
+                    bytes = GC.AllocateArray<byte>(frameSize, pinned: true);
+                var bottom = Marshal.UnsafeAddrOfPinnedArrayElement(bytes, bytes.Length - stride);
                 using (var bitmap = new Bitmap(area.Width, area.Height, -stride, PixelFormat.Format32bppRgb, bottom))
                 using (var g = Graphics.FromImage(bitmap))
-                {
-                    g.CopyFromScreen(area.Location, Point.Empty, area.Size);
-                    var pos = System.Windows.Forms.Cursor.Position;
-                    System.Windows.Forms.Cursors.Default.Draw(g, new Rectangle(pos.X - area.X, pos.Y - area.Y, 32, 32));
-                }
+                    drawFrame(g, area);
+
                 var sample = MediaStreamSample.CreateFromBuffer(bytes.AsBuffer(), time);
+                // Кодировщик может читать кадр после возврата из SampleRequested.
+                sample.Processed += ReturnBuffer;
+                void ReturnBuffer(MediaStreamSample sender, object args)
+                {
+                    sender.Processed -= ReturnBuffer;
+                    if (buffers.Count < 3) buffers.Push(bytes);
+                }
                 sample.Duration = interval;
                 args.Request.Sample = sample;
             }
@@ -119,8 +142,19 @@ internal static class VideoRecorder
         var job = await encoder.PrepareMediaStreamSourceTranscodeAsync(source, output, profile);
         if (!job.CanTranscode)
             throw new InvalidOperationException($"Windows не может создать MP4 ({job.FailureReason}). Попробуйте меньшую область.");
+        session.Token.ThrowIfCancellationRequested();
         audio.Start();
-        await job.TranscodeAsync();
+        try
+        {
+            await job.TranscodeAsync();
+        }
+        catch (COMException ex) when (ex.HResult == unchecked((int)0xC00D4A44)
+            && session.Token.IsCancellationRequested && next == TimeSpan.Zero && failure == null)
+        {
+            // При остановке до первого кадра Media Foundation получает пустой поток.
+            throw new OperationCanceledException("Запись отменена до первого кадра.", ex, session.Token);
+        }
+        if (next == TimeSpan.Zero && failure == null) session.Token.ThrowIfCancellationRequested();
         session.Warning = audio.Warning;
         if (failure != null) throw failure;
         if (next == TimeSpan.Zero || output.Size == 0) throw new IOException("Видео не записано.");
