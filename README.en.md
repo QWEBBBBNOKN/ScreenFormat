@@ -6,7 +6,7 @@
 
 Select a region and compare PNG, JPG, WebP and BMP file sizes before saving. Use the same toolbar to annotate the screenshot, copy text with OCR or record an MP4.
 
-[![Download for Windows x64](docs/download-en.svg)](https://github.com/QWEBBBBNOKN/ScreenFormat/releases/download/v0.1.0-beta.1/ScreenFormat-0.1.0-beta.1-win-x64.zip)
+[![Download for Windows x64](docs/download-en.svg)](https://github.com/QWEBBBBNOKN/ScreenFormat/releases/download/v0.1.0-beta.1/ScreenFormat-0.1.0-beta.1-win-x64-minimal.zip)
 
 **Windows x64 · Russian interface · Unsigned beta build**
 

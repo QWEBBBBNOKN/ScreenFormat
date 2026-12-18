@@ -7,13 +7,7 @@ try {
     $name = "ScreenFormat-$version-win-x64"
     $folder = "artifacts/$name"
     New-Item -ItemType Directory "$folder/licenses" -Force | Out-Null
-    Copy-Item dist/ScreenFormat.exe,CHANGELOG.md,LICENSE $folder
-    foreach ($readme in 'README.md', 'README.en.md') {
-        $text = Get-Content $readme -Raw -Encoding UTF8
-        $text.Replace('](src/', "](https://github.com/QWEBBBBNOKN/ScreenFormat/tree/v$version/src/") |
-            Set-Content "$folder/$readme" -Encoding UTF8 -NoNewline
-    }
-    Copy-Item docs "$folder/" -Recurse -Force
+    Copy-Item dist/ScreenFormat.exe,LICENSE $folder
     Copy-Item licenses/*.txt "$folder/licenses/"
     $assets = Get-Content obj/project.assets.json -Raw | ConvertFrom-Json
     $packages = @($assets.packageFolders.psobject.Properties.Name)
@@ -32,7 +26,7 @@ try {
         }
     }
     $zip = "artifacts/$name.zip"
-    Compress-Archive -Path "$folder/*" -DestinationPath $zip -Force
+    Compress-Archive -Path "$folder/ScreenFormat.exe", "$folder/LICENSE", "$folder/licenses" -DestinationPath $zip -Force
     $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $name.zip" | Set-Content "$zip.sha256" -Encoding ascii
     Write-Output $zip

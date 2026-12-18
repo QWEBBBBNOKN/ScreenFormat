@@ -6,7 +6,7 @@
 
 Выделите область и сравните размер снимка в PNG, JPG, WebP и BMP до сохранения. На той же панели можно добавить пометки, скопировать текст с экрана или начать запись MP4.
 
-[![Скачать для Windows x64](docs/download-ru.svg)](https://github.com/QWEBBBBNOKN/ScreenFormat/releases/download/v0.1.0-beta.1/ScreenFormat-0.1.0-beta.1-win-x64.zip)
+[![Скачать для Windows x64](docs/download-ru.svg)](https://github.com/QWEBBBBNOKN/ScreenFormat/releases/download/v0.1.0-beta.1/ScreenFormat-0.1.0-beta.1-win-x64-minimal.zip)
 
 **Windows x64 · Интерфейс на русском языке · Бета-версия без цифровой подписи**
 
